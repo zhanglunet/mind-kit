@@ -249,6 +249,21 @@ class TestRunVerify(unittest.TestCase):
         kinds = {e[1]["kind"] for e in entries}
         self.assertEqual(kinds, {"note", "quote"})
 
+    def test_provenance_entries_resolve(self):
+        """回归：provenance 的 entry 路径必须指向包内真实文件（无双前缀）。"""
+        bundle = _mk_bundle_with_notes(self.vault, [
+            (NOTE_TMPL.format(i=1, src=self.rel), "notes/n001.md")])
+        s = run_verify(bundle, self.vault)
+        self.assertEqual(s["verdict"], "pass")
+        text = (bundle / "04_verify" / "provenance.md").read_text("utf-8")
+        rows = [ln for ln in text.splitlines()
+                if ln.startswith("|") and not ln.startswith("| entry")
+                and not ln.startswith("|---")][1:]
+        for row in rows:
+            entry = row.split("|")[1].strip()
+            self.assertTrue((bundle / entry).is_file(),
+                            f"entry 不指向真实文件：{entry}")
+
 
 class TestLinksAndIndex(unittest.TestCase):
     """W6 链接解析 + 索引可重建（脚本重建，永不手改）。"""
