@@ -127,13 +127,13 @@ def run_verify(bundle_root: Path,
         if meta and meta.get("schema") != BUNDLE_SCHEMA:
             missing.append("schema 值不符")
         if missing:
-            rows.append({"entry": f"shelves/{rel}", "source": meta.get(
+            rows.append({"entry": rel, "source": meta.get(
                 "source", ""), "anchor": meta.get("anchor", ""),
                 "verdict": "fail", "reason": "缺字段：" + "、".join(missing)})
             continue
         quote = meta.get("quote") if meta.get("kind") == "quote" else None
         r = verify_citation(vault_root, meta["source"], meta["anchor"], quote)
-        rows.append({"entry": f"shelves/{rel}", "source": meta["source"],
+        rows.append({"entry": rel, "source": meta["source"],
                      "anchor": meta["anchor"],
                      "verdict": "pass" if r["ok"] else "fail",
                      "reason": r["reason"]})
