@@ -29,6 +29,10 @@ import freshness
 # 校验白名单 = LLM 领地(评审 F1:此前只排除引擎目录,raw/ 剪藏的冒号标题/非 UTF-8
 # 会堵死全部提交,而宪法禁改 raw 原件——修复路径都被堵死。领地外一律跳过,归 lint)。
 LLM_SCOPE = ("_wiki/outputs/", "material/", "writing/", "reports/")
+# PRD-598/T3:记忆层两份 jsonl 分发到 memory_gate 契约闸门(schema/溯源/
+# append-only/reflect 检查点);.md 既有校验行为不变。
+MEMORY_FILES = {"material/memory/captures.jsonl": "captures",
+                "material/memory/cards.jsonl": "cards"}
 TEMP_PATH_RE = re.compile(r"\.claude/uploads|/tmp/claude-")
 # 键名允许 Unicode(中文属性名如「类别/主体/来源」是合法 YAML、合法 Obsidian 属性;
 # 旧版限 [A-Za-z_] 会把存量中文 fm 键全部误判(实测:某次真实内容库演练中 58 页里 19 页因此误伤)。首字符的空白/#/
@@ -50,7 +54,7 @@ def _parse_porcelain_z(stdout: str) -> "list[str]":
             i += 1                      # 改名/拷贝条目后跟旧路径,跳过
         if "D" in xy:
             continue                    # 删除无内容可校
-        if path.endswith(".md"):
+        if path.endswith(".md") or path in MEMORY_FILES:
             out.append(path)
     return out
 
@@ -65,9 +69,27 @@ def git_changed_md(vault: Path) -> "list[str]":
     return _parse_porcelain_z(r.stdout)
 
 
+def _git_head_text(vault: Path, rel: str) -> "str | None":
+    """变更前版本(git HEAD)原文,供 append-only 前缀校验;新文件/无 git 返回 None。"""
+    r = subprocess.run(["git", "-C", str(vault), "show", f"HEAD:{rel}"],
+                       capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
 def check_page(vault: Path, rel: str) -> "tuple[str, list[str]]":
     """返回 (checked|skipped, problems)。"""
     rel_posix = Path(rel).as_posix()
+    if rel_posix in MEMORY_FILES:
+        # PRD-598/T3:记忆 jsonl 走契约闸门,只校变更文件(scope),
+        # base 取 git HEAD 版查 append-only 前缀。
+        import memory_gate
+        kind = MEMORY_FILES[rel_posix]
+        if not (vault / rel).is_file():
+            return "skipped", ["文件不存在(已删除?)"]
+        result = memory_gate.gate_summary(
+            vault, base={kind: _git_head_text(vault, rel_posix)},
+            scope={kind})
+        return "checked", [f"记忆闸门:{r}" for r in result["reasons"]]
     if not any(rel_posix.startswith(d) for d in LLM_SCOPE):
         return "skipped", ["非 LLM 领地(raw/引擎目录/代码文档等),不校——原样保留,全库一致性归 lint"]
     p = vault / rel
