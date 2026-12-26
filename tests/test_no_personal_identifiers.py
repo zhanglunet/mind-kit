@@ -287,3 +287,18 @@ def test_kd_weekly_env_contract_survives_a_missing_optional_dep(tmp_path):
         "缺依赖把 env 契约的报错盖掉了(这正是要修的):" + out[:400]
     assert "ModuleNotFoundError" not in out, \
         "不该以 ModuleNotFoundError 收场 —— 真正的问题是没配 MIND_KD_GROUP:" + out[:400]
+
+
+# 编译流水线直接写进**代码库**(不在软链后面)的运行期产物:
+#   reports/preflight/<日期>.json  预检门报告,逐条列出剪藏文件名
+#   events/*.jsonl                 sage-wiki 的编译事件流
+GENERATED_PROBES = ["reports/preflight/2026-01-01.json", "events/events-1.jsonl"]
+
+
+def test_compile_byproducts_are_ignored():
+    """编译副产物必须被忽略 —— 否则一次 `git add -A` 就把剪藏标题带进公开仓。"""
+    r = subprocess.run(["git", "check-ignore", *GENERATED_PROBES],
+                       cwd=REPO, capture_output=True, text=True)
+    assert r.returncode in (0, 1), "git check-ignore 自身失败,门禁不能空转:" + r.stderr
+    missing = set(GENERATED_PROBES) - set(r.stdout.splitlines())
+    assert not missing, "这些编译副产物没有被 git 忽略:" + ", ".join(sorted(missing))
