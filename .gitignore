@@ -116,6 +116,10 @@ _wiki/under_review/
 /reports/daily
 /reports/weekly
 /reports/lint
+# 编译流水线直接写在本库里的运行期产物(不在软链后面,得单独挡):
+# 预检报告逐条列出剪藏文件名;events/ 是 sage-wiki 的编译事件流。
+/reports/preflight/
+/events/
 .manifest.json
 .manifest.json.lock
 # 内容库若被克隆到本库**内部**(很自然的误操作,布局本应是同级目录),

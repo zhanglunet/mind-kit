@@ -80,3 +80,11 @@ def test_render_urgent_and_warn_rows(tmp_path, monkeypatch):
 def test_render_shows_fx_note(tmp_path, monkeypatch):
     html = _render(tmp_path, monkeypatch, [_row()])
     assert f"USD 按 {B.FX_TO_CNY['USD']:g}" in html
+
+
+def test_main_builds_empty_page_when_data_file_missing(tmp_path, monkeypatch):
+    # update-all.sh 会跑本脚本:新用户没有台账文件时不该让整轮更新判失败
+    monkeypatch.setattr(B.S, "DATA", str(tmp_path / "subscriptions.json"))
+    monkeypatch.setattr(B, "OUT", tmp_path / "out")
+    B.main()
+    assert "<b>0</b> 项订阅" in (tmp_path / "out" / "index.html").read_text(encoding="utf-8")

@@ -55,8 +55,13 @@ def next_renewal(anchor: date, cycle: str, today: date) -> date:
 
 
 def load() -> list:
-    with open(DATA, encoding="utf-8") as f:
-        subs = json.load(f)
+    try:
+        with open(DATA, encoding="utf-8") as f:
+            subs = json.load(f)
+    except FileNotFoundError:                   # 还没建台账 = 空台账;文件写坏则照常抛错
+        print(f"⚠️  未找到订阅台账 {os.path.normpath(DATA)},按空台账处理(字段说明见本脚本头部)",
+              file=sys.stderr)
+        return []
     today = date.today()
     rows = []
     for s in subs:
@@ -118,7 +123,7 @@ def main() -> int:
 
     shown = [r for r in rows if args.days is None or r["left"] <= args.days]
     if not shown:
-        print(f"未来 {args.days} 天内无到期订阅。")
+        print("暂无订阅记录。" if not rows else f"未来 {args.days} 天内无到期订阅。")
         return 0
     print(render(shown))
     return 1 if any(r["left"] <= URGENT_DAYS for r in shown) else 0

@@ -4,6 +4,8 @@
 import json
 from datetime import date, timedelta
 
+import pytest
+
 import subscriptions as S
 
 TODAY = date.today()
@@ -116,3 +118,30 @@ def test_mark_warn_between_thresholds():
 
 def test_mark_ok_beyond_warn():
     assert S.mark(31) == "⚪"
+
+
+# ---- 数据文件缺失:新用户还没建台账,不该崩溃(也不该静默) ----
+
+def test_missing_file_is_empty_ledger_with_hint(monkeypatch, tmp_path, capsys):
+    p = tmp_path / "subscriptions.json"
+    monkeypatch.setattr(S, "DATA", str(p))
+    assert S.load() == []
+    err = capsys.readouterr().err
+    assert "subscriptions.json" in err and "未找到" in err
+
+
+@pytest.mark.parametrize("argv", [[], ["--days", "30"], ["--notify"]])
+def test_cli_exits_zero_when_file_missing(monkeypatch, tmp_path, capsys, argv):
+    monkeypatch.setattr(S, "DATA", str(tmp_path / "subscriptions.json"))
+    monkeypatch.setattr("sys.argv", ["subscriptions.py", *argv])
+    assert S.main() == 0
+    assert "None" not in capsys.readouterr().out
+
+
+def test_corrupt_file_still_fails_loudly(monkeypatch, tmp_path):
+    # 只宽容「没有文件」;文件写坏了必须报错,不能当成空台账
+    p = tmp_path / "subscriptions.json"
+    p.write_text("{坏", encoding="utf-8")
+    monkeypatch.setattr(S, "DATA", str(p))
+    with pytest.raises(json.JSONDecodeError):
+        S.load()
